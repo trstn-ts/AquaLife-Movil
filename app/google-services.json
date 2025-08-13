@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1099407426726",
+    "project_id": "aqualife-e0675",
+    "storage_bucket": "aqualife-e0675.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1099407426726:android:a5303269f52bc6e6222067",
+        "android_client_info": {
+          "package_name": "com.example.disenio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWkAwiCt0h25803dBhoVJZ5BOhQWaCRpI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

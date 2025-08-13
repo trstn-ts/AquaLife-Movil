@@ -14,14 +14,14 @@ object RetrofitInstance {
 
     private val client = OkHttpClient.Builder()
         .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY // Muestra todo en Logcat
+            level = HttpLoggingInterceptor.Level.BODY
         })
         .build()
 
     val api: WeatherApiService by lazy {
         Retrofit.Builder()
             .baseUrl("https://api.weatherapi.com/v1/")
-            .client(client) // Usa el cliente con interceptor
+            .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(WeatherApiService::class.java)

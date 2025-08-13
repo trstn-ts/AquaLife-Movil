@@ -1,13 +1,10 @@
 package com.example.disenio
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,25 +18,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.disenio.ui.theme.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.text.*
-import androidx.compose.ui.unit.*
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.firestore
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
 import kotlin.math.sin
-import kotlin.math.PI
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +50,33 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App() {
+    val context = LocalContext.current
+    val fechasRiego1 = remember { mutableStateListOf<String>() }
+
+    val nivelAgua = AppState.nivelAgua.value
+    val humedad = AppState.humedad.value
+    val ultimoRiego = AppState.ultimoRiego.value
+
+    LaunchedEffect(Unit) {
+        MqttManager.reconectarSiEsNecesario()
+
+        // Consulta Firebase
+        Firebase.firestore.collection("riego")
+            .whereEqualTo("huboRiego", true)
+            .orderBy(FieldPath.documentId(), Query.Direction.DESCENDING)
+            .limit(1)
+            .get()
+            .addOnSuccessListener { result ->
+                fechasRiego1.clear()
+                fechasRiego1.addAll(result.documents.map { it.id })
+            }
+        RegistroFirebase.registrarLluviaSiNoExiste(LocalDate.now())
+        RegistroFirebase.registrarRiegoSiNoExiste(LocalDate.now())
+        RegistroFirebase.sumarDiaLluvioso(LocalDate.now())
+        RegistroFirebase.inicializarGraficaMes()
+    }
+
+
     Scaffold(
         bottomBar = { BottomNavBar() }
     ) { innerPadding ->
@@ -71,37 +93,14 @@ fun App() {
                         .padding(vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = "AquaLife",
-                        style = TextStyle(
-                            fontSize = 24.sp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontFamily = miFuente
-                        )
-                    )
-                    Text(
-                        text = "Monitoreo de sistema de riego",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                            fontFamily = miFuente
-                        ),
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                    Text("AquaLife", style = TextStyle(fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary, fontFamily = miFuente))
+                    Text("Monitoreo de sistema de riego", style = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f), fontFamily = miFuente), modifier = Modifier.padding(top = 8.dp))
                 }
             }
-            item {
-                InfoCard()
-            }
-            item {
-                InfoCardAgua()
-            }
-            item {
-                InfoCardUno()
-            }
-            item {
-                InfoCardDos()
-            }
+            item { InfoCard() }
+            item { InfoCardAgua(nivelAgua) }
+            item { InfoCardUno(fechasRiego1) }
+            item { InfoCardDos(humedad) }
         }
     }
 }
@@ -125,7 +124,6 @@ fun Seccion(texto: String, color: androidx.compose.ui.graphics.Color) {
         )
     }
 }
-
 
 @Composable
 fun InfoCard() {
@@ -153,7 +151,6 @@ fun InfoCard() {
 
 @Composable
 fun InfoCardAgua(nivelAgua: Float = 0.87f) {
-    // 1. Animación de olas
     val infiniteTransition = rememberInfiniteTransition()
     val waveOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -168,7 +165,7 @@ fun InfoCardAgua(nivelAgua: Float = 0.87f) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp)  // Aumentado para mejor visualización
+            .height(220.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(
             containerColor = colorTerciario
@@ -185,9 +182,8 @@ fun InfoCardAgua(nivelAgua: Float = 0.87f) {
                     .fillMaxWidth()
                     .weight(1f)
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                    .clip(RoundedCornerShape(8.dp))  // Recorta el contenido para el efecto de ola
+                    .clip(RoundedCornerShape(8.dp))
             ) {
-                // Contenedor del agua con efecto de olas
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -196,7 +192,6 @@ fun InfoCardAgua(nivelAgua: Float = 0.87f) {
                         .drawWithContent {
                             drawContent()
 
-                            // Efecto de olas usando una función seno
                             for (i in 0..3) {
                                 drawPath(
                                     path = Path().apply {
@@ -246,7 +241,6 @@ fun InfoCardAgua(nivelAgua: Float = 0.87f) {
                 }
             }
 
-            // Textos inferiores
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -254,15 +248,7 @@ fun InfoCardAgua(nivelAgua: Float = 0.87f) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Capacidad: 500L",
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = miFuente
-                    )
-                )
-                Text(
-                    text = "Disponible: ${(nivelAgua * 500).toInt()}L",
+                    text = "Disponible: ${(nivelAgua * 100).toInt()}%",
                     style = TextStyle(
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -275,7 +261,7 @@ fun InfoCardAgua(nivelAgua: Float = 0.87f) {
 }
 
 @Composable
-fun InfoCardUno() {
+fun InfoCardUno(fechasRiego1: List<String>) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -289,7 +275,6 @@ fun InfoCardUno() {
         Row(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Barra vertical lateral
             Box(
                 modifier = Modifier
                     .width(6.dp)
@@ -299,7 +284,6 @@ fun InfoCardUno() {
                         shape = RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
                     )
             )
-
             Icon(
                 painter = painterResource(id = R.drawable.nubealerta),
                 contentDescription = "Último riego",
@@ -309,7 +293,6 @@ fun InfoCardUno() {
                     .size(24.dp)
                     .align(Alignment.CenterVertically)
             )
-
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -327,7 +310,7 @@ fun InfoCardUno() {
                     )
                 )
                 Text(
-                    text = "Hace 4 días",
+                    text = fechasRiego1.joinToString("") { "$it " },
                     style = TextStyle(
                         fontSize = 18.sp,
                         color = colorSecundario,
@@ -340,7 +323,7 @@ fun InfoCardUno() {
 }
 
 @Composable
-fun InfoCardDos() {
+fun InfoCardDos(humedadSuelo: Int) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -391,7 +374,7 @@ fun InfoCardDos() {
                     )
                 )
                 Text(
-                    text = "68%",
+                    text = "$humedadSuelo%",
                     style = TextStyle(
                         fontSize = 18.sp,
                         color = colorSecundario,
@@ -460,48 +443,6 @@ fun BottomNavBar() {
         }
     }
 }
-
-/*
-@Composable
-fun BottomNavBar() {
-    val context = LocalContext.current
-
-    val items = listOf(
-        Pair(R.drawable.water_drop_24dp_ffffff_fill0_wght400_grad0_opsz24, "Estado"),
-        Pair(R.drawable.icono2v3, "Riego"),
-        Pair(R.drawable.icono3v3, "Estadisticas")
-    )
-
-    NavigationBar {
-        items.forEach { item ->
-            NavigationBarItem(
-                icon = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            painter = painterResource(id = item.first),
-                            contentDescription = item.second,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text(
-                            text = item.second,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                },
-                selected = false,
-                onClick = {
-                    when (item.second) {
-                        "Riego" -> context.startActivity(Intent(context, Riego::class.java))
-                        "Estadisticas" -> context.startActivity(Intent(context, Estadisticas::class.java))
-                        "Estado" -> context.startActivity(Intent(context, MainActivity::class.java))
-                    }
-                }
-            )
-        }
-    }
-}
-*/
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
